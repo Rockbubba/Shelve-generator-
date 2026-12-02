@@ -22,6 +22,33 @@ npm run build      # productie-build
 
 ## Hoe het werkt
 
+### Dienst op heimdall
+
+De lokale productie-installatie draait als Docker-container `shelve-generator`
+met automatische herstart (`unless-stopped`) en een HTTP-healthcheck.
+
+- LAN: http://192.168.1.82:3013
+- Tailscale: https://heimdall.tail5b31d1.ts.net:8450
+- Portal: **Diensten → Portaal en eigen apps → Shelve generator**.
+
+Starten of bijwerken vanuit deze checkout:
+
+```bash
+docker compose up -d --build --wait
+docker compose logs --tail=50
+```
+
+De Tailscale-proxy is persistent ingesteld met
+`sudo tailscale serve --bg --https=8450 http://127.0.0.1:3013`.
+De portalregistratie is herhaalbaar met:
+
+```bash
+docker exec -i netlog-postgres psql -U netlog -d netlog -v ON_ERROR_STOP=1 < register-portal.sql
+```
+
+Ontwerpen en instellingen worden door de bestaande app in de browser bewaard;
+de container heeft geen eigen database of persistent volume nodig.
+
 ### Ontwerp náár de plaat (strip-nesting)
 
 De plaat wordt eerst opgedeeld in stroken op kastdiepte. Freesbaan 8 mm,
