@@ -1,0 +1,27 @@
+[
+  {
+    "naam": "Voorraadkast kantine",
+    "datum": "2026-12-02",
+    "toelichting": "Tussen vensterbank en koelkast. Links 3 Brand-kratten en 2 AH-kratten, midden en rechts onderin elk 12 pakken water, daarboven blikjes.",
+    "config": {
+      "depth": 596,
+      "width": 1600,
+      "columns": 3,
+      "joinery": "cabineo",
+      "cabineoSize": 12,
+      "materialId": "multiplex",
+      "nominalThickness": 21,
+      "thickness": 21,
+      "omittedShelves": {
+        "0:1:1": true,
+        "0:2:1": true
+      },
+      "columnOffsets": {
+        "1": -109.3,
+        "2": -54.7
+      },
+      "rugMode": "volledig",
+      "color": "#d9c8a9"
+    }
+  }
+]

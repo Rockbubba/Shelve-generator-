@@ -174,6 +174,40 @@ export function deleteDesign(id: string): void {
   writeDesigns(listDesigns().filter((d) => d.id !== id));
 }
 
+// ---- Concepten op de server -------------------------------------------------
+
+/**
+ * Een concept dat op de server staat (`concepten/concepten.json`, op Heimdall
+ * als map in de container gekoppeld). Op elk apparaat te laden, in
+ * tegenstelling tot de ontwerpen hierboven die alleen in de browser staan.
+ */
+export interface ServerConcept {
+  naam: string;
+  /** Datum waarop het concept is vastgelegd (ISO, bv. 2026-12-02). */
+  datum: string;
+  toelichting?: string;
+  config: CabinetConfig;
+}
+
+export async function fetchConcepten(): Promise<ServerConcept[]> {
+  try {
+    const res = await fetch("/api/concepten", { cache: "no-store" });
+    if (!res.ok) return [];
+    const raw: unknown = await res.json();
+    if (!Array.isArray(raw)) return [];
+    return raw
+      .filter((c) => c && typeof c.naam === "string" && c.config)
+      .map((c) => ({
+        naam: c.naam,
+        datum: String(c.datum ?? ""),
+        toelichting: typeof c.toelichting === "string" ? c.toelichting : undefined,
+        config: normalizeConfig(c.config),
+      }));
+  } catch {
+    return [];
+  }
+}
+
 // ---- Deellink ---------------------------------------------------------------
 
 function toBase64Url(text: string): string {

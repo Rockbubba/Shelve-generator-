@@ -278,6 +278,13 @@ boringen op de juiste plek zitten.
   base64url) om het ontwerp op een ander apparaat te openen of naar ons te
   sturen. "Opnieuw beginnen" zet alles terug naar de standaardkast. Oudere
   opgeslagen configuraties worden bij het laden aangevuld met nieuwe velden.
+- **Concepten op Heimdall** (`concepten/concepten.json`, `app/api/concepten`):
+  ontwerpen die op de server staan en op elk apparaat te laden zijn, onder
+  *Opslaan / laden → Concepten op Heimdall*. Elk concept heeft `naam`,
+  `datum`, `toelichting` en `config` (alleen de afwijkingen van de standaard
+  volstaan; ontbrekende velden worden aangevuld). De map is in de container
+  gekoppeld (`compose.yaml`), dus een nieuw concept in het bestand op Heimdall
+  is direct zichtbaar zonder rebuild. Alleen lezen vanuit de UI.
 - **Dichtvak** (`cellFills` = `deur`): tik een vak in 3D van open → rug →
   dichtvak. Een dichtvak krijgt een inliggende deur (2 mm lucht rondom,
   voorkant vlak met het ondiepste punt van het vak) plús een rugpaneel. De

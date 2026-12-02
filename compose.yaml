@@ -6,6 +6,9 @@ services:
     restart: unless-stopped
     ports:
       - "3013:3000"
+    volumes:
+      # Concepten (Opslaan / laden > Concepten op Heimdall): nieuw concept zonder rebuild zichtbaar.
+      - ./concepten:/app/concepten:ro
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 30s

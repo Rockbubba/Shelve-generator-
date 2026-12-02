@@ -4,7 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import { CabinetConfig } from "@/lib/config";
 import {
   SavedDesign,
+  ServerConcept,
   deleteDesign,
+  fetchConcepten,
   formatSavedAt,
   listDesigns,
   saveDesign,
@@ -48,6 +50,7 @@ interface DialogProps {
 export default function SaveDialog({ open, onClose, config, onLoad, onReset, lastSavedAt }: DialogProps) {
   const [naam, setNaam] = useState("");
   const [designs, setDesigns] = useState<SavedDesign[]>([]);
+  const [concepten, setConcepten] = useState<ServerConcept[]>([]);
   const [flash, setFlash] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -55,12 +58,17 @@ export default function SaveDialog({ open, onClose, config, onLoad, onReset, las
     if (!open) return;
     setDesigns(listDesigns());
     setFlash(null);
+    let actief = true;
+    fetchConcepten().then((c) => {
+      if (actief) setConcepten(c);
+    });
     const t = setTimeout(() => inputRef.current?.focus({ preventScroll: true }), 50);
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => {
+      actief = false;
       clearTimeout(t);
       window.removeEventListener("keydown", onKey);
     };
@@ -159,6 +167,36 @@ export default function SaveDialog({ open, onClose, config, onLoad, onReset, las
             </div>
           </div>
 
+          {concepten.length > 0 && (
+            <div>
+              <p className="mb-1 text-sm font-medium">Concepten op Heimdall</p>
+              <ul className="divide-y divide-neutral-200 rounded-lg border border-neutral-200">
+                {concepten.map((c) => (
+                  <li key={c.naam} className="flex items-center gap-2 px-3 py-2 text-sm">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-medium">{c.naam}</p>
+                      <p className="text-xs text-neutral-500">
+                        {c.datum && `${c.datum} · `}
+                        {c.config.width} × {c.config.height} × {c.config.depth} mm
+                      </p>
+                      {c.toelichting && <p className="text-xs text-neutral-500">{c.toelichting}</p>}
+                    </div>
+                    <button
+                      type="button"
+                      className="btn-touch rounded-lg border border-neutral-300 px-3 py-1.5 text-xs font-medium"
+                      onClick={() => {
+                        onLoad(c.config);
+                        onClose();
+                      }}
+                    >
+                      Laden
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           <div>
             <p className="mb-1 text-sm font-medium">Opgeslagen ontwerpen</p>
             {designs.length === 0 ? (
@@ -225,8 +263,9 @@ export default function SaveDialog({ open, onClose, config, onLoad, onReset, las
             </button>
           </div>
           <p className="text-xs text-neutral-500">
-            Ontwerpen staan in deze browser. Gebruik de deellink om een ontwerp op een ander
-            apparaat te openen of naar ons te sturen.
+            Opgeslagen ontwerpen staan in deze browser; concepten op Heimdall zijn op elk apparaat
+            te laden. Gebruik de deellink om een ontwerp op een ander apparaat te openen of naar
+            ons te sturen.
           </p>
         </div>
       </div>
