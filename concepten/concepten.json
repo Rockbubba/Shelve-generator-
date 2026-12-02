@@ -1,25 +1,34 @@
 [
   {
-    "naam": "Voorraadkast kantine",
+    "naam": "Voorraadkast kantine, links (kratten)",
     "datum": "2026-12-02",
-    "toelichting": "Tussen vensterbank en koelkast. Links 3 Brand-kratten en 2 AH-kratten, midden en rechts onderin elk 12 pakken water, daarboven blikjes.",
+    "toelichting": "Linker kast van twee, tegen de vensterbank. Gemeten ruimte vensterbank-koelkast 262 tot 268 cm; links 1274 + rechts 1280 = 2554 mm. 3 kolommen van 397 mm, 5 vakken van 359 mm: per vak 1 AH-krat (35 x 53 x 29) of 1 Brand-krat (30 x 40 x 25), 15 kratten.",
     "config": {
       "depth": 596,
-      "width": 1600,
+      "width": 1274,
       "columns": 3,
       "joinery": "cabineo",
       "cabineoSize": 12,
       "materialId": "multiplex",
       "nominalThickness": 21,
       "thickness": 21,
-      "omittedShelves": {
-        "0:1:1": true,
-        "0:2:1": true
-      },
-      "columnOffsets": {
-        "1": -109.3,
-        "2": -54.7
-      },
+      "rugMode": "volledig",
+      "color": "#d9c8a9"
+    }
+  },
+  {
+    "naam": "Voorraadkast kantine, rechts (water en trays)",
+    "datum": "2026-12-02",
+    "toelichting": "Rechter kast van twee, tegen de koelkast. 2 kolommen van 608 mm, 5 vakken van 359 mm: per vak 6 pakken water (3 naast elkaar, 2 diep) of 4 blikkentrays van 24 (2 naast elkaar, 2 hoog; classic 500 alleen 1 hoog).",
+    "config": {
+      "depth": 596,
+      "width": 1280,
+      "columns": 2,
+      "joinery": "cabineo",
+      "cabineoSize": 12,
+      "materialId": "multiplex",
+      "nominalThickness": 21,
+      "thickness": 21,
       "rugMode": "volledig",
       "color": "#d9c8a9"
     }
