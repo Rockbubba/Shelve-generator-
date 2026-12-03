@@ -48,9 +48,21 @@ export const MAX_HDF_THICKNESS = 10;
 export const HDF_SHEET_LENGTH = 2440;
 export const HDF_SHEET_WIDTH = 1220;
 export const RUG_GROOVE_WIDTH = 4; // RUG_SPONNING breedte
-export const RUG_GROOVE_DEPTH = 10; // hoe diep de HDF in de groef valt
+export const RUG_GROOVE_DEPTH = 10; // hoe diep de HDF in de groef valt (maximum)
 export const RUG_GROOVE_BACK_OFFSET = 12; // hart van de groef t.o.v. achterkant paneel
 export const RUG_CLEARANCE = 1; // speling per zijde van het HDF-paneel
+
+/**
+ * Groefdiepte van de rugsponning bij plaatdikte `t`. Tussenplanken,
+ * binnenstaanders en schotten krijgen een groef aan beide zijden op dezelfde
+ * plek (12 mm uit de achterkant); met 2 × 10 mm in 21 mm plaat bleef daar
+ * 1 mm hout over. Daarom nooit dieper dan een derde van de plaatdikte, zodat
+ * er tussen twee groeven altijd minstens een derde blijft staan
+ * (18 mm → 6 diep, 21 mm → 7 diep, 30 mm → 10 diep).
+ */
+export function rugGrooveDepth(t: number): number {
+  return Math.min(RUG_GROOVE_DEPTH, Math.floor(t / 3));
+}
 export const RUG_SCREWS_PER_PANEL = 8; // bij geschroefde rug
 
 // LED-verlichting: strip achter-boven in elk vak (onderzijde plank erboven).
@@ -109,7 +121,17 @@ export const CABINEO_MIN_THICKNESS: Record<CabineoSize, number> = {
   8: 16,
   12: 19,
 };
+/** Minimaal aantal Cabineo's per naad (voor en achter). */
 export const CABINEOS_PER_JOINT = 2;
+/** Lamello-maatblad (Montage, stap 1): hooguit 300 mm tussen twee Cabineo's. */
+export const CABINEO_MAX_SPACING = 300;
+/**
+ * Hart van de Cabineo-schroef, en dus van het Ø5-boutgat in de staander,
+ * gemeten vanaf het pocketvlak van de plank. Lamello-maatblad "Bund
+ * aufliegend": D − 5 mm vanaf het andere vlak, dus 5 mm vanaf het vlak met
+ * de pocket, bij elke plaatdikte. Niet het hart van de plankdikte.
+ */
+export const CABINEO_SCREW_FROM_FACE = 5;
 /**
  * Afstand van de Cabineo's tot de voor-/achterrand, per staanderzijde
  * verschillend zodat de doorlopende boutgaten van linker- en rechtervak
@@ -124,6 +146,31 @@ export function cabineoEdgeOffsets(depth: number): { a: number; b: number } {
   const a = Math.min(CABINEO_EDGE_OFFSET_A, Math.round(depth / 4));
   const b = Math.min(CABINEO_EDGE_OFFSET_B, Math.round(depth / 2 - 20));
   return { a, b };
+}
+
+/**
+ * Posities van de Cabineo's langs een naad, gemeten vanaf de achterrand van
+ * die naad (`depth` = diepte van de naad). Voor en achter op randafstand a
+ * (zijde "a") of b (zijde "b"); is de afstand daartussen groter dan
+ * CABINEO_MAX_SPACING, dan komen er gelijk verdeeld Cabineo's tussen. Die
+ * liggen aan zijde "b" (b − a) verder naar voren dan aan zijde "a", zodat de
+ * doorlopende boutgaten van linker- en rechtervak in een binnenstaander ook
+ * in het midden nooit samenvallen.
+ */
+export function cabineoPositions(
+  depth: number,
+  side: "a" | "b",
+  off: { a: number; b: number } = cabineoEdgeOffsets(depth),
+): number[] {
+  const span = depth - 2 * off.a;
+  const n = Math.max(CABINEOS_PER_JOINT, Math.ceil(span / CABINEO_MAX_SPACING) + 1);
+  const pos: number[] = [];
+  for (let k = 0; k < n; k++) {
+    if (k === 0) pos.push(side === "a" ? off.a : off.b);
+    else if (k === n - 1) pos.push(side === "a" ? depth - off.a : depth - off.b);
+    else pos.push(Math.round((off.a + (k * span) / (n - 1) + (side === "b" ? off.b - off.a : 0)) * 10) / 10);
+  }
+  return pos;
 }
 
 // ---- Kast -------------------------------------------------------------------

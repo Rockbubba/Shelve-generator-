@@ -100,22 +100,35 @@ breedtesnapping blijven op de standaardplaat (2440 × 1220) gebaseerd.
   de voorzijde vlak sluit. Per naad een Ø8-boring in de dadobodem plus een
   blinde Ø8-boring in het plankvlak (onderzijde) als montageborging met
   deuvel 8 × 35 en lijm.
-- **Cabineo** (demontabel): 2 pockets per naad in het plankvlak
-  (onderzijde), exact volgens het officiële Lamello-maatblad: drie
+- **Cabineo** (demontabel): pockets in het plankvlak (onderzijde), voor en
+  achter op 60 mm (zijde A) of 100 mm (zijde B) uit de rand, en ertussen
+  gelijk verdeeld zoveel extra dat er nooit meer dan 300 mm tussen twee
+  Cabineo's zit (Lamello-maatblad, montage stap 1). Bij 596 mm diep zijn dat
+  er 3 per naad (60/298/536 en 100/338/496: aan zijde B ook in het midden
+  40 mm verschoven, zodat de doorlopende boutgaten nooit samenvallen).
+  Pocket exact volgens het officiële Lamello-maatblad: drie
   Ø15-cirkels haaks op de naad, harten op 3,6 / 14,8 / 26 mm vanaf het
   plankeinde, 11 mm diep. Drie plaatsingsvarianten, kiesbaar in de UI:
   *boor Ø15* (3 boringen, laag `BOOR_15MM_D11`), *frees Ø10 of kleiner*
   (exacte verenigingscontour) en *frees Ø12* (contour met rechte brugjes
   op y = ±6), beide op laag `CABINEO_11MM`. In de staander: Ø5-boutgaten
-  (binnenstaanders doorlopend; buitenstaanders blind 8 mm — officiële
-  diepte Cabineo 8; bij HPL Ø5,5 boren).
+  met het hart **5 mm boven de onderzijde van de plank** (het pocketvlak;
+  maatblad "Bund aufliegend": D − 5 mm vanaf het andere vlak), dus niet in
+  het hart van de plankdikte (binnenstaanders doorlopend; buitenstaanders
+  blind 8 mm bij Cabineo 8, 12 mm bij Cabineo 12; bij HPL Ø5,5 boren).
+  Bij een tussenschot zit het boutgat 5 mm uit het pocketvlak van het schot.
 - Kasten hoger dan 2400 mm worden automatisch opgedeeld in gestapelde
   modules met elk hun eigen staanders.
 
 ### Schrankstabiliteit
 
 - Rugpanelen: HDF (dikte instelbaar, standaard 4 mm) per vak, geschroefd of in een gefreesde groef
-  (`RUG_SPONNING`: 4 mm breed, 10 mm diep, 12 mm uit de achterkant).
+  (`RUG_SPONNING_D…`: rugdikte breed, hart 12 mm uit de achterkant, 10 mm
+  diep maar nooit dieper dan een derde van de plaatdikte: 18 mm → 6 diep,
+  21 mm → 7 diep). Tussenplanken, binnenstaanders en schotten krijgen de
+  groef aan beide zijden op dezelfde plek; zo blijft er minstens een derde
+  van de plaat tussen de twee groeven staan. Het paneel valt groefdiepte
+  min 1 mm in elke groef.
   De generator stelt automatisch hoekvakken + de onderste rij voor;
   per vak te togglen door in de 3D-preview op het vak te tikken.
 - Muurbevestiging: 2 L-beugels in de hardware-lijst, verplicht getoond
@@ -137,7 +150,7 @@ DXF-formaat (VCarve, Fusion, Illustrator) — lagen gescheiden per bewerking:
 | `BOOR_5MM_D8` | Cabineo-boutgaten Ø5, blind 8 mm (buitenstaanders) |
 | `BOOR_15MM_D11` | Cabineo plaatsing via boren: 3 × Ø15, 11 mm diep |
 | `CABINEO_11MM` | Cabineo-pocketcontour (3 × Ø15-klaverblad), 11 mm diep |
-| `RUG_SPONNING` | groef op rugdikte (standaard 4 mm) breed, 10 mm diep |
+| `RUG_SPONNING_D7` | groef op rugdikte (standaard 4 mm) breed; diepte in de naam (t/3, max. 10) |
 | `GRAVURE` | onderdeel-ID's, 0,5 mm diep |
 | `PLAATRAND` | referentie, niet frezen |
 
@@ -177,8 +190,9 @@ Het ontwerp minimaliseert omklappen op het bed:
   (de uitgang wordt afgedekt door de plank aan de andere kant); in
   buitenstaanders blind (Ø5 × 8 mm bij Cabineo 8, 12 mm bij Cabineo 12) vanaf de binnenzijde, zodat de
   buitenwang gaaf blijft. De randafstanden verschillen per staanderzijde
-  (60 vs 100 mm) zodat bouten van linker- en rechtervak elkaar niet
-  raken. Een Cabineo-kast is daarmee **volledig éénzijdig**.
+  (60 vs 100 mm, tussenliggende 40 mm verschoven) zodat bouten van linker-
+  en rechtervak elkaar niet raken. Een Cabineo-kast is daarmee **volledig
+  éénzijdig** (zonder rug in sponning).
 - **Rug geschroefd** (default): het HDF-paneel overlapt de achterranden en
   wordt geschroefd — geen groeven. De optie *sponning* freest wél groeven
   en vergt dan bewerkingen aan twee zijden.

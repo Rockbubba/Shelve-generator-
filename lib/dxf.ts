@@ -52,7 +52,8 @@ function layerColor(name: string): number {
  * Freesdiepte reist in DXF alleen via de laagconventie mee, dus boringen
  * krijgen een diepte-suffix: `_D15` = 15 mm diep vanaf het vlak,
  * `_DOOR` = doorlopend. Pockets dragen de diepte al in hun naam
- * (DADO_7MM, CABINEO_11MM, RUG_SPONNING = 10 mm).
+ * (DADO_7MM, CABINEO_11MM). De rugsponning krijgt wel een suffix
+ * (RUG_SPONNING_D7), want die diepte volgt de plaatdikte.
  */
 export type BedOp =
   | { kind: "rect"; layer: string; secondary: boolean; x: number; y: number; w: number; h: number; radius: number }
@@ -138,6 +139,10 @@ export function panelOpsInBedFrame(panel: Panel): BedOp[] {
     let layer: string = op.layer;
     if (op.kind === "circle") {
       layer += op.through ? "_DOOR" : `_D${String(op.depth).replace(".", "_")}`;
+    } else if (op.layer === "RUG_SPONNING" && (op.kind === "rect" || op.kind === "path")) {
+      // De groefdiepte hangt af van de plaatdikte (rugGrooveDepth), dus
+      // expliciet in de laagnaam: RUG_SPONNING_D7 = 7 mm diep.
+      layer += `_D${String(op.depth).replace(".", "_")}`;
     }
     if (secondary) layer += "_B";
 
