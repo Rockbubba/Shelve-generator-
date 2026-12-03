@@ -174,8 +174,9 @@ export function cabineoPositions(
 }
 
 // ---- Kast -------------------------------------------------------------------
-export const MAX_MODULE_HEIGHT = 2400;
 export const MAX_PART_LENGTH = USABLE_LENGTH; // 2420, geen onderdeel langer dan dit
+/** Hoogste kast uit één stuk: de staander is dan precies één bruikbare plaatlengte. */
+export const MAX_MODULE_HEIGHT = MAX_PART_LENGTH;
 export const PLINTH_HEIGHT = 80; // standaard plinthoogte
 export const MIN_PLINTH_HEIGHT = 40;
 export const MAX_PLINTH_HEIGHT = 200;

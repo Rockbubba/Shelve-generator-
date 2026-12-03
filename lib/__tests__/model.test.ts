@@ -735,8 +735,17 @@ describe("stabiliteit en modules", () => {
     const staanders = model.panels.filter((p) => p.type === "staander");
     expect(staanders).toHaveLength(10);
     for (const s of staanders) {
-      expect(s.length).toBeLessThanOrEqual(2400);
+      expect(s.length).toBeLessThanOrEqual(2420);
     }
+  });
+
+  it("maakt een kast tot de bruikbare plaatlengte uit één stuk", () => {
+    const vol = buildCabinetModel({ ...ACCEPT, height: 2420 });
+    expect(vol.moduleCount).toBe(1);
+    const staanders = vol.panels.filter((p) => p.type === "staander");
+    expect(Math.max(...staanders.map((s) => s.length))).toBe(2420);
+    expect(vol.warnings.filter((w) => w.includes("plaatlengte"))).toHaveLength(0);
+    expect(buildCabinetModel({ ...ACCEPT, height: 2421 }).moduleCount).toBe(2);
   });
 });
 

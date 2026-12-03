@@ -117,7 +117,9 @@ breedtesnapping blijven op de standaardplaat (2440 × 1220) gebaseerd.
   het hart van de plankdikte (binnenstaanders doorlopend; buitenstaanders
   blind 8 mm bij Cabineo 8, 12 mm bij Cabineo 12; bij HPL Ø5,5 boren).
   Bij een tussenschot zit het boutgat 5 mm uit het pocketvlak van het schot.
-- Kasten hoger dan 2400 mm worden automatisch opgedeeld in gestapelde
+- Een kast kan uit één stuk zo hoog zijn als de bruikbare plaatlengte
+  (2440 min 2 x 10 mm rand = 2420 mm): de staanders zijn dan precies een
+  plaat lang. Hogere kasten worden automatisch opgedeeld in gestapelde
   modules met elk hun eigen staanders.
 
 ### Schrankstabiliteit
