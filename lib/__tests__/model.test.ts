@@ -9,6 +9,8 @@ import {
   SHEET_WIDTH,
   SHEET_MATERIALS,
   depthOption,
+  rugGrooveDepth,
+  cabineoPositions,
 } from "../config";
 import {
   buildCabinetModel,
@@ -733,8 +735,17 @@ describe("stabiliteit en modules", () => {
     const staanders = model.panels.filter((p) => p.type === "staander");
     expect(staanders).toHaveLength(10);
     for (const s of staanders) {
-      expect(s.length).toBeLessThanOrEqual(2400);
+      expect(s.length).toBeLessThanOrEqual(2420);
     }
+  });
+
+  it("maakt een kast tot de bruikbare plaatlengte uit één stuk", () => {
+    const vol = buildCabinetModel({ ...ACCEPT, height: 2420 });
+    expect(vol.moduleCount).toBe(1);
+    const staanders = vol.panels.filter((p) => p.type === "staander");
+    expect(Math.max(...staanders.map((s) => s.length))).toBe(2420);
+    expect(vol.warnings.filter((w) => w.includes("plaatlengte"))).toHaveLength(0);
+    expect(buildCabinetModel({ ...ACCEPT, height: 2421 }).moduleCount).toBe(2);
   });
 });
 
@@ -1359,7 +1370,7 @@ describe("tussenschotten", () => {
     expect(pockets.every((o) => o.side === "A")).toBe(true);
     const boven = model.panels.find((p) => p.type === "plank" && Math.abs(p.place.y - (cell.y + cell.h)) < 0.01 && p.place.x < d.place.x && p.place.x + p.place.w > d.place.x)!;
     const onder = model.panels.find((p) => p.type === "plank" && Math.abs(p.place.y + p.place.h - cell.y) < 0.01 && p.place.x < d.place.x && p.place.x + p.place.w > d.place.x)!;
-    const inMidden = (p: typeof boven) => p.ops.filter((o): o is CircleOp => o.kind === "circle" && o.diameter === 5 && Math.abs(p.place.x + o.cx - (d.place.x + ACCEPT.thickness / 2)) < 0.1);
+    const inMidden = (p: typeof boven) => p.ops.filter((o): o is CircleOp => o.kind === "circle" && o.diameter === 5 && Math.abs(p.place.x + o.cx - (d.place.x + ACCEPT.thickness - 5)) < 0.1); // 5 mm uit het pocketvlak
     const bovenGaten = inMidden(boven);
     const onderGaten = inMidden(onder);
     expect(bovenGaten).toHaveLength(2);
@@ -1458,9 +1469,10 @@ describe("tussenschotten delen de rug op", () => {
     }
     const rugs = rugsIn(m, "0:1:1");
     expect(rugs).toHaveLength(2);
-    // Paneelranden liggen in de groef: 10 mm diep min 1 mm speling aan elke kant van het schot.
-    expect(rugs[0].place.x + rugs[0].place.w).toBeCloseTo(d.place.x + 9, 1);
-    expect(rugs[1].place.x).toBeCloseTo(d.place.x + ACCEPT.thickness - 9, 1);
+    // Paneelranden liggen in de groef: groefdiepte min 1 mm speling aan elke kant van het schot.
+    const inGroef = rugGrooveDepth(ACCEPT.thickness) - 1;
+    expect(rugs[0].place.x + rugs[0].place.w).toBeCloseTo(d.place.x + inGroef, 1);
+    expect(rugs[1].place.x).toBeCloseTo(d.place.x + ACCEPT.thickness - inGroef, 1);
     // Geen groef zonder rug in het vak.
     const open = buildCabinetModel({ ...ACCEPT, rugMount: "sponning", cellFills: { "0:1:1": "open" }, dividers: { "0:1:1": 1 } });
     expect(open.panels.find((p) => p.type === "schot")!.ops.some((o) => o.layer === "RUG_SPONNING")).toBe(false);
@@ -1474,5 +1486,159 @@ describe("tussenschotten delen de rug op", () => {
     // Panelen liggen op oplopende diepte van links naar rechts (achterkant loopt naar 0).
     expect(rugs[0].place.z).toBeGreaterThan(rugs[1].place.z);
     expect(rugs[1].place.z).toBeGreaterThan(rugs[2].place.z);
+  });
+});
+
+describe("plinthoogte instelbaar", () => {
+  it("plint, staander-inkeping en onderste plank volgen de ingestelde hoogte", () => {
+    const base = { ...DEFAULT_CONFIG, base: "plint" as const, columns: 3 };
+    const std = buildCabinetModel(base);
+    const hoog = buildCabinetModel({ ...base, plinthHeight: 120 });
+    const plint = hoog.panels.find((p) => p.type === "plint")!;
+    expect(plint.width).toBe(120);
+    expect(plint.place.h).toBe(120);
+    expect(std.panels.find((p) => p.type === "plint")!.place.h).toBe(80);
+    // Onderste plank ligt 40 mm hoger, totale hoogte gelijk.
+    const lowest = (m: typeof std) => Math.min(...m.panels.filter((p) => p.type === "plank").map((p) => p.place.y));
+    expect(lowest(hoog) - lowest(std)).toBeCloseTo(40, 3);
+    expect(Math.max(...hoog.panels.map((p) => p.place.y + p.place.h))).toBeCloseTo(base.height, 3);
+    // Binnenstaander: inkeping voor-onder reikt tot de plinthoogte.
+    const inner = hoog.panels.find((p) => p.type === "staander" && p.staanderKey)!;
+    expect(inner.contour!.some(([u]) => Math.abs(u - 120) < 0.6)).toBe(true);
+  });
+
+  it("wordt begrensd op 40–200 mm", () => {
+    const laag = buildCabinetModel({ ...DEFAULT_CONFIG, base: "plint", plinthHeight: 10 });
+    const hoog = buildCabinetModel({ ...DEFAULT_CONFIG, base: "plint", plinthHeight: 900 });
+    expect(laag.panels.find((p) => p.type === "plint")!.place.h).toBe(40);
+    expect(hoog.panels.find((p) => p.type === "plint")!.place.h).toBe(200);
+  });
+});
+
+describe("rugdikte (HDF) instelbaar", () => {
+  it("rugpanelen en sponning volgen de dikte", () => {
+    const cfg = { ...DEFAULT_CONFIG, rugMount: "sponning" as const, cellFills: { "0:0:0": "rug" as const } };
+    const m3 = buildCabinetModel({ ...cfg, hdfThickness: 3 });
+    const m6 = buildCabinetModel({ ...cfg, hdfThickness: 6 });
+    for (const [m, d] of [[m3, 3], [m6, 6]] as const) {
+      const rug = m.panels.find((p) => p.type === "rug")!;
+      expect(rug.thickness).toBe(d);
+      expect(rug.place.d).toBe(d);
+      const grooves = m.panels
+        .flatMap((p) => p.ops)
+        .filter((o): o is Extract<typeof o, { kind: "rect" }> => o.layer === "RUG_SPONNING" && o.kind === "rect");
+      expect(grooves.length).toBeGreaterThan(0);
+      for (const g of grooves) expect(Math.min(g.w, g.h)).toBeCloseTo(d, 3);
+      expect(m.hardware.some((h) => h.name.includes(`HDF rugpaneel ${d} mm`))).toBe(true);
+    }
+  });
+
+  it("wordt begrensd op 2,5–10 mm", () => {
+    const cfg = { ...DEFAULT_CONFIG, cellFills: { "0:0:0": "rug" as const } };
+    expect(buildCabinetModel({ ...cfg, hdfThickness: 1 }).panels.find((p) => p.type === "rug")!.thickness).toBe(2.5);
+    expect(buildCabinetModel({ ...cfg, hdfThickness: 40 }).panels.find((p) => p.type === "rug")!.thickness).toBe(10);
+  });
+});
+
+describe("verbindingen volgens het Lamello-maatblad en dubbele sponningen", () => {
+  /** Voorraadkast kantine (links): 596 diep, multiplex 21, Cabineo 12, rug per vak in sponningen. */
+  const fills: Record<string, "rug"> = {};
+  for (let c = 0; c < 3; c++) for (let r = 0; r < 5; r++) fills[`0:${c}:${r}`] = "rug";
+  const KAST: CabinetConfig = {
+    ...DEFAULT_CONFIG,
+    depth: 596,
+    width: 1274,
+    columns: 3,
+    joinery: "cabineo",
+    cabineoSize: 12,
+    materialId: "multiplex",
+    nominalThickness: 21,
+    thickness: 21,
+    rugMode: "per-vak",
+    rugMount: "sponning",
+    cellFills: fills,
+    plinthSetback: 0,
+  };
+  const m = buildCabinetModel(KAST);
+  const t = KAST.thickness;
+
+  it("geeft geen waarschuwingen", () => {
+    expect(m.warnings).toEqual([]);
+  });
+
+  it("boutgat 5 mm boven de onderzijde van de plank (pocketvlak), niet in het hart", () => {
+    const plankYs = m.panels.filter((p) => p.type === "plank").map((p) => p.place.y);
+    for (const s of m.panels.filter((p) => p.type === "staander")) {
+      const holes = s.ops.filter((o): o is CircleOp => o.kind === "circle" && o.layer === "BOOR_5MM");
+      expect(holes.length).toBeGreaterThan(0);
+      for (const h of holes) {
+        const y = s.place.y + h.cx;
+        expect(plankYs.some((py) => Math.abs(y - (py + 5)) < 0.06), `${s.id} gat op ${y}`).toBe(true);
+      }
+    }
+  });
+
+  it("hooguit 300 mm tussen twee Cabineo's; links en rechts van een binnenstaander nooit op dezelfde plek", () => {
+    expect(cabineoPositions(596, "a")).toEqual([60, 298, 536]);
+    expect(cabineoPositions(596, "b")).toEqual([100, 338, 496]);
+    for (const side of ["a", "b"] as const) {
+      const pos = cabineoPositions(596, side);
+      for (let k = 1; k < pos.length; k++) expect(pos[k] - pos[k - 1]).toBeLessThanOrEqual(300);
+    }
+    const inner = m.panels.find((p) => p.id === "S2")!;
+    const holes = inner.ops.filter((o): o is CircleOp => o.kind === "circle");
+    const opNiveau = new Map<number, number[]>();
+    for (const h of holes) opNiveau.set(h.cx, [...(opNiveau.get(h.cx) ?? []), h.cy]);
+    for (const [, cys] of opNiveau) {
+      expect(cys).toHaveLength(6); // 3 per zijde
+      const sorted = [...cys].sort((a, b) => a - b);
+      for (let k = 1; k < sorted.length; k++) expect(sorted[k] - sorted[k - 1]).toBeGreaterThanOrEqual(20);
+    }
+    // Pockets in de planken: 3 per uiteinde.
+    const plank = m.panels.find((p) => p.type === "plank")!;
+    expect(plank.ops.filter((o) => o.layer === "CABINEO_11MM")).toHaveLength(6);
+    // 3 kolommen × 6 planken × 2 uiteinden × 3.
+    expect(m.hardware.find((h) => h.name === "Lamello Cabineo 12")!.qty).toBe(108);
+  });
+
+  it("sponningen aan beide zijden laten minstens een derde van de plaat staan", () => {
+    expect(rugGrooveDepth(21)).toBe(7);
+    expect(rugGrooveDepth(18)).toBe(6);
+    expect(rugGrooveDepth(30)).toBe(10);
+    let tweezijdig = 0;
+    for (const p of m.panels.filter((x) => x.type !== "rug")) {
+      const g = p.ops.filter((o): o is RectOp => o.kind === "rect" && o.layer === "RUG_SPONNING");
+      for (const a of g.filter((o) => o.side === "A")) {
+        for (const b of g.filter((o) => o.side === "B")) {
+          const overlap = a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+          if (!overlap) continue;
+          tweezijdig++;
+          expect(t - a.depth - b.depth, p.id).toBeGreaterThanOrEqual(t / 3);
+        }
+      }
+    }
+    expect(tweezijdig).toBeGreaterThan(0); // tussenplanken en binnenstaanders
+    // Het rugpaneel valt groefdiepte min 1 mm speling in elke groef.
+    const rug = m.panels.find((p) => p.type === "rug")!;
+    const cell = m.cells[0];
+    expect(rug.place.w).toBeCloseTo(cell.w + 2 * (rugGrooveDepth(t) - 1), 1);
+    expect(rug.place.h).toBeCloseTo(cell.h + 2 * (rugGrooveDepth(t) - 1), 1);
+  });
+
+  it("de DXF noemt de groefdiepte in de laag", () => {
+    const all = nestPanels(m.panels).sheets.map((s) => sheetToDxf(s)).join("\n");
+    expect(all).toContain("RUG_SPONNING_D7");
+    expect(all).not.toMatch(/^RUG_SPONNING(_B)?\r?$/m);
+    expect(all).toContain("BOOR_5MM_D12");
+  });
+
+  it("schot: boutgaten 5 mm uit het pocketvlak (zijde A)", () => {
+    const ms = buildCabinetModel({ ...KAST, dividers: { "0:1:1": 1 } });
+    const d = ms.panels.find((p) => p.type === "schot")!;
+    const xs = ms.panels
+      .filter((p) => p.type === "plank")
+      .flatMap((p) => p.ops.filter((o): o is CircleOp => o.kind === "circle" && o.layer === "BOOR_5MM").map((o) => p.place.x + o.cx));
+    expect(xs.length).toBe(2 * 3);
+    for (const x of xs) expect(x).toBeCloseTo(d.place.x + t - 5, 1);
   });
 });

@@ -27,7 +27,8 @@ import {
   CABINEO_HOLE_DIAMETER,
   CABINEO_MIN_THICKNESS,
   CABINEO_POCKET_DEPTH,
-  CABINEOS_PER_JOINT,
+  CABINEO_SCREW_FROM_FACE,
+  cabineoPositions,
   CabineoVariant,
   FeetType,
   FrontProfile,
@@ -37,6 +38,8 @@ import {
   shelfKey,
   HDF_SHEET_WIDTH,
   HDF_THICKNESS,
+  MIN_HDF_THICKNESS,
+  MAX_HDF_THICKNESS,
   KERF,
   SHEET_MARGIN,
   MAX_MODULE_HEIGHT,
@@ -49,11 +52,12 @@ import {
   maxDividersForWidth,
   dividerKey,
   PLINTH_HEIGHT,
+  MIN_PLINTH_HEIGHT,
+  MAX_PLINTH_HEIGHT,
   PLINTH_SETBACK,
   RUG_CLEARANCE,
   RUG_GROOVE_BACK_OFFSET,
-  RUG_GROOVE_DEPTH,
-  RUG_GROOVE_WIDTH,
+  rugGrooveDepth,
   RUG_SCREWS_PER_PANEL,
   LED_GROOVE_WIDTH,
   LED_GROOVE_DEPTH,
@@ -586,10 +590,21 @@ export function buildCabinetModel(config: CabinetConfig): CabinetModel {
   let hingeCount = 0;
   let wideDoorWarned = false;
   let plinthFootWarned = false;
+  // Rugdikte (HDF) begrensd; de sponning is precies zo breed.
+  const hdfT = Math.min(MAX_HDF_THICKNESS, Math.max(MIN_HDF_THICKNESS, config.hdfThickness ?? HDF_THICKNESS));
+  const grooveW = hdfT;
+  // Groefdiepte: hooguit een derde van de plaatdikte (groeven aan beide
+  // zijden van tussenplanken, binnenstaanders en schotten).
+  const grooveD = rugGrooveDepth(t);
+  // Plinthoogte begrensd; standaard PLINTH_HEIGHT.
+  const plinthHeight = Math.min(
+    MAX_PLINTH_HEIGHT,
+    Math.max(MIN_PLINTH_HEIGHT, config.plinthHeight ?? PLINTH_HEIGHT),
+  );
   /** Totale LED-striplengte (mm) over alle vakken. */
   let ledStripMm = 0;
   let dowelJoints = 0;
-  let cabineoJoints = 0;
+  let cabineoCount = 0;
   let dividerNo = 0;
   let dividerCount = 0;
   let dividerWarned = false;
@@ -599,7 +614,7 @@ export function buildCabinetModel(config: CabinetConfig): CabinetModel {
   let moduleBase = 0;
   for (let m = 0; m < moduleCount; m++) {
     const Hm = moduleHeights[m];
-    const plinthOffset = m === 0 && config.base === "plint" ? PLINTH_HEIGHT : 0;
+    const plinthOffset = m === 0 && config.base === "plint" ? plinthHeight : 0;
 
     // Plankniveaus binnen de module: onderste + tussenliggende + bovenste.
     // levelY[j] = onderkant van plank j (j = 0..rows), module-lokaal.
@@ -874,15 +889,17 @@ export function buildCabinetModel(config: CabinetConfig): CabinetModel {
             // afgedekt door de plank aan de andere kant). Buitenstaanders:
             // blind vanaf de binnenzijde, anders zit er een zichtbaar gat
             // in de buitenwang — dat is meteen hun enige bewerkingszijde.
+            // Hoogte: het schroefhart ligt 5 mm boven de onderzijde van de
+            // plank (het pocketvlak), volgens het Lamello-maatblad.
             const isOuter = i === 0 || i === columns;
-            const edge = side === "A" ? cabOff.a : cabOff.b;
-            for (let k = 0; k < CABINEOS_PER_JOINT; k++) {
-              const cy = k === 0 ? lz(gBack + edge) : lz(gFront - edge);
+            const posities = cabineoPositions(gFront - gBack, side === "A" ? "a" : "b", cabOff);
+            for (const p of posities) {
+              const cy = lz(gBack + p);
               ops.push({
                 kind: "circle",
                 layer: hplMaterial ? "BOOR_5_5MM" : "BOOR_5MM",
                 side: isOuter ? side : "A",
-                cx: yj + t / 2,
+                cx: round1(yj + CABINEO_SCREW_FROM_FACE),
                 cy,
                 diameter: hplMaterial
                   ? CABINEO_BOLT_DIAMETER_HPL
@@ -892,7 +909,7 @@ export function buildCabinetModel(config: CabinetConfig): CabinetModel {
                 through: !isOuter,
               });
             }
-            cabineoJoints++;
+            cabineoCount += posities.length;
           }
         }
 
@@ -906,11 +923,11 @@ export function buildCabinetModel(config: CabinetConfig): CabinetModel {
               kind: "rect",
               layer: "RUG_SPONNING",
               side,
-              x: cell.y - RUG_GROOVE_DEPTH,
-              y: lz(gBack) + RUG_GROOVE_BACK_OFFSET - RUG_GROOVE_WIDTH / 2,
-              w: cell.h + 2 * RUG_GROOVE_DEPTH,
-              h: RUG_GROOVE_WIDTH,
-              depth: RUG_GROOVE_DEPTH,
+              x: cell.y - grooveD,
+              y: lz(gBack) + RUG_GROOVE_BACK_OFFSET - grooveW / 2,
+              w: cell.h + 2 * grooveD,
+              h: grooveW,
+              depth: grooveD,
             });
           }
         }
@@ -971,7 +988,7 @@ export function buildCabinetModel(config: CabinetConfig): CabinetModel {
       // volle diepte naast.
       const skirtNotch = m === 0 && skirtDepth > 0;
       const plinthNotch = hasPlinth && m === 0 && i > 0 && i < columns;
-      const plinthNotchH = Math.min(PLINTH_HEIGHT, Hm - t);
+      const plinthNotchH = Math.min(plinthHeight, Hm - t);
       const vPlinthBack = round1(Math.max(0, plinthBackZ - bi));
       let contour: [number, number][] | undefined;
       if (skirtNotch || plinthNotch) {
@@ -1133,11 +1150,10 @@ export function buildCabinetModel(config: CabinetConfig): CabinetModel {
           // Linkeruiteinde sluit aan op de A-zijde van een staander,
           // rechteruiteinde op de B-zijde: randafstanden volgen die zijden.
           for (const end of [0, 1]) {
-            const edge = end === 0 ? cabOff.a : cabOff.b;
             const gBack = end === 0 ? gBackL : gBackR;
             const gFront = end === 0 ? fL : fR;
-            for (let k = 0; k < CABINEOS_PER_JOINT; k++) {
-              const cy = k === 0 ? lz(gBack + edge) : lz(gFront - edge);
+            for (const p of cabineoPositions(gFront - gBack, end === 0 ? "a" : "b", cabOff)) {
+              const cy = lz(gBack + p);
               if (config.cabineoVariant === "boor15") {
                 // Variant 1: drie boringen Ø15.
                 for (const cc of CABINEO_HOLE_CENTERS) {
@@ -1193,12 +1209,13 @@ export function buildCabinetModel(config: CabinetConfig): CabinetModel {
                 depth: DADO_DEPTH,
               });
             } else {
-              for (const cy of [lz(g.gBack + cabOff.a), lz(g.gFront - cabOff.a)]) {
+              // Schroefhart 5 mm uit het pocketvlak (zijde A = +x) van het schot.
+              for (const cy of cabineoPositions(g.depth, "a", cabOff).map((p) => lz(g.gBack + p))) {
                 ops.push({
                   kind: "circle",
                   layer: hplMaterial ? "BOOR_5_5MM" : "BOOR_5MM",
                   side: "B",
-                  cx: round1(lx + t / 2),
+                  cx: round1(lx + t - CABINEO_SCREW_FROM_FACE),
                   cy,
                   diameter: hplMaterial ? CABINEO_BOLT_DIAMETER_HPL : CABINEO_BOLT_DIAMETER,
                   depth: config.cabineoSize,
@@ -1222,12 +1239,13 @@ export function buildCabinetModel(config: CabinetConfig): CabinetModel {
                 });
               }
             } else {
-              for (const cy of [lz(g.gBack + cabOff.a), lz(g.gFront - cabOff.a)]) {
+              // Schroefhart 5 mm uit het pocketvlak (zijde A = +x) van het schot.
+              for (const cy of cabineoPositions(g.depth, "a", cabOff).map((p) => lz(g.gBack + p))) {
                 ops.push({
                   kind: "circle",
                   layer: hplMaterial ? "BOOR_5_5MM" : "BOOR_5MM",
                   side: "B",
-                  cx: round1(lx + t / 2),
+                  cx: round1(lx + t - CABINEO_SCREW_FROM_FACE),
                   cy,
                   diameter: hplMaterial ? CABINEO_BOLT_DIAMETER_HPL : CABINEO_BOLT_DIAMETER,
                   depth: t,
@@ -1250,7 +1268,7 @@ export function buildCabinetModel(config: CabinetConfig): CabinetModel {
             [rugBelow, "B"],
           ] as [boolean, Side][]) {
             if (!has) continue;
-            const g0 = RUG_GROOVE_BACK_OFFSET - RUG_GROOVE_WIDTH / 2;
+            const g0 = RUG_GROOVE_BACK_OFFSET - grooveW / 2;
             const yL = lz(gBackL) + g0;
             const yR = lz(gBackR) + g0;
             if (Math.abs(yL - yR) < 0.01) {
@@ -1261,8 +1279,8 @@ export function buildCabinetModel(config: CabinetConfig): CabinetModel {
                 x: 0,
                 y: yL,
                 w: shelfLen,
-                h: RUG_GROOVE_WIDTH,
-                depth: RUG_GROOVE_DEPTH,
+                h: grooveW,
+                depth: grooveD,
               });
             } else {
               ops.push({
@@ -1272,10 +1290,10 @@ export function buildCabinetModel(config: CabinetConfig): CabinetModel {
                 points: [
                   [0, yL],
                   [shelfLen, yR],
-                  [shelfLen, yR + RUG_GROOVE_WIDTH],
-                  [0, yL + RUG_GROOVE_WIDTH],
+                  [shelfLen, yR + grooveW],
+                  [0, yL + grooveW],
                 ],
-                depth: RUG_GROOVE_DEPTH,
+                depth: grooveD,
               });
             }
           }
@@ -1396,7 +1414,8 @@ export function buildCabinetModel(config: CabinetConfig): CabinetModel {
         } else {
           // Cabineo-pockets tegen beide uiteinden, in het vlak van het schot.
           for (const end of [0, 1]) {
-            for (const cy of [lz(g.gBack + cabOff.a), lz(g.gFront - cabOff.a)]) {
+            const posities = cabineoPositions(g.depth, "a", cabOff);
+            for (const cy of posities.map((p) => lz(g.gBack + p))) {
               if (config.cabineoVariant === "boor15") {
                 for (const cc of CABINEO_HOLE_CENTERS) {
                   ops.push({
@@ -1423,7 +1442,7 @@ export function buildCabinetModel(config: CabinetConfig): CabinetModel {
                 });
               }
             }
-            cabineoJoints++;
+            cabineoCount += posities.length;
           }
         }
 
@@ -1437,10 +1456,10 @@ export function buildCabinetModel(config: CabinetConfig): CabinetModel {
               layer: "RUG_SPONNING",
               side,
               x: 0,
-              y: round1(RUG_GROOVE_BACK_OFFSET - RUG_GROOVE_WIDTH / 2),
+              y: round1(RUG_GROOVE_BACK_OFFSET - grooveW / 2),
               w: Ld,
-              h: RUG_GROOVE_WIDTH,
-              depth: RUG_GROOVE_DEPTH,
+              h: grooveW,
+              depth: grooveD,
             });
           }
         }
@@ -1550,7 +1569,7 @@ export function buildCabinetModel(config: CabinetConfig): CabinetModel {
     // Geschroefd: paneel overlapt de achterranden van staanders en planken
     // (halve plaatdikte rondom) en wordt geschroefd — geen groeven nodig.
     // Sponning: paneel valt in de gefreesde groef.
-    const rugOversize = sponning ? RUG_GROOVE_DEPTH - RUG_CLEARANCE : t / 2;
+    const rugOversize = sponning ? grooveD - RUG_CLEARANCE : t / 2;
     for (let c = 0; c < columns && !fullBack; c++) {
       for (const cell of colCells[c]) {
         if (!fillHasRug(cell.fill)) continue;
@@ -1583,7 +1602,7 @@ export function buildCabinetModel(config: CabinetConfig): CabinetModel {
             material: "hdf4",
             length: Math.max(rw, rh),
             width: Math.min(rw, rh),
-            thickness: HDF_THICKNESS,
+            thickness: hdfT,
             ops: [engrave(id, Math.max(rw, rh), Math.min(rw, rh), "A")],
             notches: [],
             machineSide: "A",
@@ -1594,11 +1613,11 @@ export function buildCabinetModel(config: CabinetConfig): CabinetModel {
               x: round1(centreX - rw / 2),
               y: bodyBase + moduleBase + cell.y - rugOversize,
               z: sponning
-                ? gBack + RUG_GROOVE_BACK_OFFSET - HDF_THICKNESS / 2
-                : gBack - HDF_THICKNESS,
+                ? gBack + RUG_GROOVE_BACK_OFFSET - hdfT / 2
+                : gBack - hdfT,
               w: rw,
               h: rh,
-              d: HDF_THICKNESS,
+              d: hdfT,
             },
             module: m,
           });
@@ -1642,7 +1661,7 @@ export function buildCabinetModel(config: CabinetConfig): CabinetModel {
           material: "hdf4",
           length: Math.max(pieceW, pieceH),
           width: Math.min(pieceW, pieceH),
-          thickness: HDF_THICKNESS,
+          thickness: hdfT,
           ops: [engrave(id, Math.max(pieceW, pieceH), Math.min(pieceW, pieceH), "A")],
           notches: [],
           machineSide: "A",
@@ -1650,10 +1669,10 @@ export function buildCabinetModel(config: CabinetConfig): CabinetModel {
           place: {
             x: pieceX,
             y: bodyBase + moduleBase + yStart,
-            z: backAt(xc) - HDF_THICKNESS,
+            z: backAt(xc) - hdfT,
             w: pieceW,
             h: pieceH,
-            d: HDF_THICKNESS,
+            d: hdfT,
           },
           module: m,
         });
@@ -1690,9 +1709,9 @@ export function buildCabinetModel(config: CabinetConfig): CabinetModel {
       type: "plint",
       material: "plaat18",
       length: plintLen,
-      width: PLINTH_HEIGHT,
+      width: plinthHeight,
       thickness: t,
-      ops: [engrave("PL1", plintLen, PLINTH_HEIGHT, "A")],
+      ops: [engrave("PL1", plintLen, plinthHeight, "A")],
       notches: [],
       machineSide: "A",
       place: {
@@ -1700,7 +1719,7 @@ export function buildCabinetModel(config: CabinetConfig): CabinetModel {
         y: 0,
         z: plinthBackZ,
         w: plintLen,
-        h: PLINTH_HEIGHT,
+        h: plinthHeight,
         d: t,
       },
       module: 0,
@@ -1740,7 +1759,7 @@ export function buildCabinetModel(config: CabinetConfig): CabinetModel {
   } else {
     hardware.push({
       name: `Lamello Cabineo ${config.cabineoSize}`,
-      qty: cabineoJoints * CABINEOS_PER_JOINT,
+      qty: cabineoCount,
       unit: "stuks",
     });
   }
@@ -1754,7 +1773,9 @@ export function buildCabinetModel(config: CabinetConfig): CabinetModel {
   const rugPanels = panels.filter((p) => p.type === "rug");
   if (rugPanels.length > 0) {
     hardware.push({
-      name: fullBack ? "HDF achterwand 4 mm (in stukken, naden achter staanders)" : "HDF rugpaneel 4 mm (gefreesd)",
+      name: fullBack
+        ? `HDF achterwand ${hdfT} mm (in stukken, naden achter staanders)`
+        : `HDF rugpaneel ${hdfT} mm (gefreesd)`,
       qty: rugPanels.length,
       unit: "stuks",
     });
